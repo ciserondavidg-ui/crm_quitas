@@ -214,14 +214,14 @@ body{font-family:Inter,system-ui,sans-serif}.topbar{background:#10283d;color:whi
     async function search(e){
       e?.preventDefault?.();clearTimeout(debounceTimer);setMobileList(true);
       const q=$('searchInput').value.trim();
-      if(q.length<2){requestSerial++;$('searchBtn').disabled=false;rows=[];emptyList('Escribe para buscar','Necesitas al menos 2 caracteres.');$('resultCount').textContent='0 clientes';errHtml($('searchError'),'');updatePosition();return;}
+      if(q.length<2){requestSerial++;$('searchBtn').disabled=false;rows=[];emptyList('Escribe para buscar','Escribe al menos 2 caracteres y pulsa Buscar.');$('resultCount').textContent='0 clientes';errHtml($('searchError'),'');updatePosition();return;}
       errHtml($('searchError'),'');const n=++requestSerial;
       $('searchBtn').disabled=true;$('resultCount').textContent='Buscando…';emptyList('Consultando cartera','Buscando coincidencias en Google Sheets…');
       try{const res=await jsonp('search',{q,mode:$('searchMode').value,gerencia:$('filterGerencia').value.trim(),producto:$('filterProducto').value.trim(),dique:$('filterDique').value.trim()});if(n!==requestSerial)return;rows=Array.isArray(res.clients)?res.clients:[];drawList();status('Conectado a Google Sheets',true);}
       catch(error){if(n!==requestSerial)return;rows=[];drawList();emptyList('Error de conexión',error.message);status('Error de conexión');}
       finally{if(n===requestSerial)$('searchBtn').disabled=false;}
     }
-    function queueSearch(){setMobileList(true);clearTimeout(debounceTimer);requestSerial++;$('searchBtn').disabled=false;if($('searchInput').value.trim().length<2){rows=[];emptyList('Escribe para buscar','Necesitas al menos 2 caracteres.');$('resultCount').textContent='0 clientes';updatePosition();return;}debounceTimer=setTimeout(()=>search(),440);}
+    function queueSearch(){setMobileList(true);clearTimeout(debounceTimer);requestSerial++;$('searchBtn').disabled=false;if($('searchInput').value.trim().length<2){rows=[];emptyList('Escribe para buscar','Escribe al menos 2 caracteres y pulsa Buscar.');$('resultCount').textContent='0 clientes';updatePosition();return;}if(/^\d+-\d+-\d+-\d{5,}$/.test($('searchInput').value.trim()))debounceTimer=setTimeout(()=>search(),1100);else {rows=[];drawList();emptyList('Búsqueda preparada','Pulsa Buscar o Enter para consultar la cartera.');}}
     function metric(label,value,icon,emphasis=false,hint=''){return `<div class="metric${emphasis?' emphasis':''}"><div class="metricTop"><label>${esc(label)}</label><span class="metricIcon">${icon}</span></div><strong>${esc(value||'—')}</strong><div class="metricHint">${esc(hint)}</div></div>`;}
     function renderLoading(){
       $('quickMetrics').innerHTML=['Saldo a pagar','Deuda total','Porcentaje de quita','Semanas de atraso'].map(t=>metric(t,'Cargando…','··')).join('');
