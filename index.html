@@ -165,6 +165,7 @@
 
     const $ = id => document.getElementById(id);
     const configured = /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec(?:\?.*)?$/.test(API_URL);
+    const normKey = x => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/^_|_$/g,'');
     const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
     const money = x => {
       const raw=String(x??'').trim();if(!raw)return '—';let v=raw.replace(/[^0-9.,-]/g,'');
@@ -193,7 +194,7 @@
       });
     }
     function initials(name){return String(name||'?').trim().split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('')||'?';}
-    function getField(...names){if(!selected)return '';for(const name of names){let key=Object.keys(selected).find(k=>k.trim().toUpperCase()===name.toUpperCase());if(key&&selected[key]!=null&&String(selected[key]).trim()!=='')return selected[key];}return '';}
+    function getField(...names){if(!selected)return '';for(const name of names){let key=Object.keys(selected).find(k=>normKey(k)===normKey(name));if(key&&selected[key]!=null&&String(selected[key]).trim()!=='')return selected[key];}return '';}
     function emptyList(title,subtitle){$('results').innerHTML='<div class="empty"><div class="emptyGlyph">⌕</div><b>'+esc(title)+'</b>'+esc(subtitle)+'</div>';}
     function updatePosition(){const i=rows.findIndex(r=>String(r.CLIENTE_UNICO)===String(selected?.CLIENTE_UNICO));$('clientPosition').textContent=i>=0?`Cliente ${i+1} de ${rows.length} resultados`:'Expediente abierto';$('prevClient').disabled=i<=0;$('nextClient').disabled=i<0||i>=rows.length-1;}
     function drawList(){
@@ -202,7 +203,7 @@
       $('results').innerHTML=rows.map((r,i)=>{
         const id=String(r.CLIENTE_UNICO??''),isActive=String(selected?.CLIENTE_UNICO??'')===id;
         const name=r.NOMBRE||r.NOMBRE_CTE||'Sin nombre';
-        return `<button type="button" class="result${isActive?' active':''}" data-index="${i}" aria-current="${isActive?'true':'false'}"><span class="avatar">${esc(initials(name))}</span><span class="resultDetails"><strong title="${esc(name)}">${esc(name)}</strong><span class="resultMeta"><span title="${esc(id)}">${esc(id)}</span><span>${esc(r.Zona||r.Division||'')}</span></span></span><span class="resultArrow">›</span></button>`;
+        return `<button type="button" class="result${isActive?' active':''}" data-index="${i}" aria-current="${isActive?'true':'false'}"><span class="avatar">${esc(initials(name))}</span><span class="resultDetails"><strong title="${esc(name)}">${esc(name)}</strong><span class="resultMeta"><span title="${esc(id)}">${esc(id)}</span><span>${esc(r.GERENCIA||r.Zona||r.Division||'')}</span></span></span><span class="resultArrow">›</span></button>`;
       }).join('');
       $('results').querySelectorAll('.result').forEach(btn=>btn.addEventListener('click',()=>openClient(String(rows[Number(btn.dataset.index)].CLIENTE_UNICO))));
       updatePosition();
@@ -236,25 +237,16 @@
         metric('Saldo a pagar',money(getField('SALDO_A_PAGAR')),'$',true,'Importe registrado en cartera'),
         metric('Deuda total',money(getField('DEUDA_TOTAL')),'↗',false,'Monto de adeudo'),
         metric('Porcentaje de quita',percent(getField('PORCENTAJE_DE_QUITA')),'%',false,'Bonificación registrada'),
-        metric('Semanas de atraso',String(getField('SEMANA_DE_ATRASO')||'—'),'⌁',false,'Antigüedad del atraso')
+        metric('Semanas de atraso',String(getField('SEMANA_DE_ATRASO')===''?'—':getField('SEMANA_DE_ATRASO')),'⌁',false,'Antigüedad del atraso')
       ].join('');
-      $('financeDetails').innerHTML=[
-        detail('Saldo capital',money(getField('SALDO_CAPITAL'))),
-        detail('Deuda total',money(getField('DEUDA_TOTAL'))),
-        detail('Saldo a pagar',money(getField('SALDO_A_PAGAR'))),
-        detail('Porcentaje de quita',percent(getField('PORCENTAJE_DE_QUITA'))),
-        detail('Semanas de atraso',getField('SEMANA_DE_ATRASO'))
-      ].join('');
-      $('assignDetails').innerHTML=[
-        detail('División',getField('Division','DIVISION')),
-        detail('Zona',getField('Zona','ZONA')),
-        detail('Segmento',getField('SEGMENTO')),
-        detail('Despacho',getField('DESPACHO','NOMBRE_DESPACHO')),
-        detail('Dirección',getField('DOMICILIO','DIRECCION_CTE','DIRECCION'))
-      ].join('');
-      const excluded=new Set(['CLIENTE_UNICO','NOMBRE','NOMBRE_CTE','DEUDA_TOTAL','SALDO_A_PAGAR','PORCENTAJE_DE_QUITA','SEMANA_DE_ATRASO','SALDO_CAPITAL','DIVISION','ZONA','SEGMENTO','DESPACHO']);
-      const extras=Object.entries(selected).filter(([k,v])=>!excluded.has(k.trim().toUpperCase()) && v!==null && v!==undefined && String(v).trim()!=='');
-      $('allData').innerHTML=extras.length?extras.map(([k,v])=>`<div class="extraItem"><span>${esc(k.replace(/_/g,' '))}</span><strong>${esc(String(v))}</strong></div>`).join(''):'<p class="muted small">La hoja no devolvió más campos para este cliente.</p>';
+      const financialFields=["DEUDA_TOTAL", "SALDO_CAPITAL", "PORCENTAJE_DE_QUITA", "DESCUENTO_CAPITAL", "SALDO_A_PAGAR", "BONIFICACION_TOTAL", "SALDO", "MORATORIOS", "SALDO_TOTAL", "SALDO ATRASADO", "SALDO REQUERIDO", "IMP_ULTIMO_PAGO", "PAGOS A SALDO"];
+      const assignmentFields=["DOMICILIO", "GERENCIA", "FECHA_ASIGNACION", "DIAS_ASIGNACION", "REFERENCIAS_DOMICILIO", "CLASIFICACION_CTE", "DIQUE", "SEMANA_DE_ATRASO", "ATRASO_MAXIMO_(SEMANAS)", "DIAS_ATRASO", "PRODUCTO", "FECHA_ULTIMO_PAGO"];
+      const formatField=(k,v)=>normKey(k)==='PORCENTAJE_DE_QUITA'?percent(v):financialFields.includes(k)&&k!=='PAGOS A SALDO'?money(v):String(v??'').trim()||'—';
+      $('financeDetails').innerHTML=financialFields.map(k=>detail(k.replace(/_/g,' '),formatField(k,getField(k)))).join('');
+      $('assignDetails').innerHTML=assignmentFields.map(k=>detail(k.replace(/_/g,' '),getField(k))).join('');
+      const extras=Object.entries(selected);
+      $('allDataWrap').querySelector('summary').textContent=`Ver todos los campos disponibles (${extras.length})`;
+      $('allData').innerHTML=extras.map(([k,v])=>`<div class="extraItem"><span>${esc(k.replace(/_/g,' '))}</span><strong>${esc(formatField(k,v))}</strong></div>`).join('');
       $('allDataWrap').open=false;
     }
     function setTab(name){
@@ -346,7 +338,7 @@
       if(!selected) return '';
       for(const name of names){
         if(selected[name] != null && String(selected[name]).trim()!=='') return String(selected[name]).trim();
-        const k=Object.keys(selected).find(key=>key.trim().toUpperCase()===name.toUpperCase());
+        const k=Object.keys(selected).find(key=>normKey(key)===normKey(name));
         if(k && selected[k] != null && String(selected[k]).trim()!=='') return String(selected[k]).trim();
       }
       return '';
@@ -384,7 +376,7 @@
       fillPdfInput('pdfDate',readField('FECHA_PROMESA','FECHA_DE_PROMESA','FECHA_COMPROMISO').slice(0,10));
       // DEUDA_TOTAL se usa como dato de respaldo y queda visible para revision manual.
       fillPdfInput('pdfTotal',parseMoneyNumber(readField('SALDO_TOTAL','DEUDA_TOTAL')));
-      fillPdfInput('pdfOverdue',parseMoneyNumber(readField('SALDO_ATRASADO','DEUDA_ATRASADA','DEUDA_TOTAL')));
+      fillPdfInput('pdfOverdue',parseMoneyNumber(readField('SALDO ATRASADO','SALDO_ATRASADO','DEUDA_ATRASADA')));
       fillPdfInput('pdfCapital',parseMoneyNumber(readField('SALDO_CAPITAL')));
       fillPdfInput('pdfWeeks',readField('SEMANA_DE_ATRASO','SEMANAS_DE_ATRASO','SEMANAS_ATRASO'));
       fillPdfInput('pdfDiscount',parsePercentNumber(readField('PORCENTAJE_DE_QUITA','PORCENTAJE_QUITA','QUITA')));
