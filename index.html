@@ -243,15 +243,15 @@ body{font-family:Inter,system-ui,sans-serif}.topbar{background:#10283d;color:whi
         metric('Semanas de atraso',String(getField('SEMANA_DE_ATRASO')===''?'—':getField('SEMANA_DE_ATRASO')),'⌁',false,'Antigüedad del atraso')
       ].join('');
       const groups={financeDetails:['DEUDA_TOTAL','SALDO_CAPITAL','SALDO','MORATORIOS','SALDO_TOTAL','SALDO ATRASADO','SALDO REQUERIDO'],discountDetails:['PORCENTAJE_DE_QUITA','DESCUENTO_CAPITAL','BONIFICACION_TOTAL','SALDO_A_PAGAR'],identityDetails:['CLIENTE_UNICO','NOMBRE'],addressDetails:['DOMICILIO','REFERENCIAS_DOMICILIO'],portfolioDetails:['GERENCIA','PRODUCTO','FECHA_ASIGNACION','DIAS_ASIGNACION','CLASIFICACION_CTE','DIQUE'],arrearsDetails:['SEMANA_DE_ATRASO','ATRASO_MAXIMO_(SEMANAS)','DIAS_ATRASO'],paymentDetails:['FECHA_ULTIMO_PAGO','IMP_ULTIMO_PAGO','PAGOS A SALDO'],assignDetails:['GERENCIA','PRODUCTO','CLASIFICACION_CTE','DIQUE','DIAS_ATRASO']};
-      const amounts=new Set([...groups.financeDetails,'DESCUENTO_CAPITAL','BONIFICACION_TOTAL','SALDO_A_PAGAR','IMP_ULTIMO_PAGO'].map(normKey));
-      const format=(k,v)=>normKey(k)==='PORCENTAJE_DE_QUITA'?percent(v):amounts.has(normKey(k))?money(v):String(v??'').trim()||'—';
+      const amounts=new Set([...groups.financeDetails,'DESCUENTO_CAPITAL','SALDO_A_PAGAR','IMP_ULTIMO_PAGO'].map(normKey));
+      const format=(k,v)=>['PORCENTAJE_DE_QUITA','BONIFICACION_TOTAL'].includes(normKey(k))?percent(v):amounts.has(normKey(k))?money(v):String(v??'').trim()||'—';
       Object.entries(groups).forEach(([id,fields])=>$(id).innerHTML=fields.map(k=>detail(k.replace(/_/g,' '),format(k,getField(...(k==='NOMBRE'?['NOMBRE','NOMBRE_CTE']:[k]))))).join(''));
-      const pay=getField('SALDO_A_PAGAR'),discount=getField('BONIFICACION_TOTAL'),a=Number(parseMoneyNumber(pay)),b=Number(parseMoneyNumber(discount));
-      const valid=String(pay).trim()!==''&&String(discount).trim()!==''&&Number.isFinite(a)&&Number.isFinite(b)&&a>=0&&b>=0&&a+b>0;
-      $('dealSummary').innerHTML=detail('Tipo de plan','LIQUIDACIÓN CON QUITA')+detail('Saldo a pagar',money(pay))+detail('Bonificación total',money(discount))+(valid?`<div class="dealTrack" aria-label="Distribución entre pago y bonificación"><span style="width:${100*a/(a+b)}%"></span><i style="width:${100*b/(a+b)}%"></i></div><div class="dealLegend"><span>Pago único<b>${esc(money(pay))}</b></span><span>Bonificación<b>${esc(money(discount))}</b></span></div>`:'');
+      const pay=getField('SALDO_A_PAGAR'),discount=getField('BONIFICACION_TOTAL'),bonusText=percent(discount),b=Number(bonusText.replace('%','').replace(/,/g,''));
+      const valid=bonusText.endsWith('%')&&Number.isFinite(b)&&b>=0&&b<=100;
+      $('dealSummary').innerHTML=detail('Tipo de plan','LIQUIDACIÓN CON QUITA')+detail('Saldo a pagar',money(pay))+detail('Bonificación total',bonusText)+(valid?`<div class="dealTrack" aria-label="Distribución porcentual entre pago y bonificación"><span style="width:${100-b}%"></span><i style="width:${b}%"></i></div><div class="dealLegend"><span>Pago único<b>${esc(money(pay))}</b></span><span>Bonificación<b>${esc(bonusText)}</b></span></div>`:'');
       $('fieldSearch').value='';renderAllFields();
     }
-    function renderAllFields(){const q=normKey($('fieldSearch').value);const entries=Object.entries(selected||{});const found=entries.filter(([k,v])=>!q||normKey(k).includes(q)||normKey(v??'').includes(q));$('fieldCount').textContent=`${found.length} de ${entries.length} campos`;$('allData').innerHTML=found.map(([k,v])=>`<div class="extraItem"><span>${esc(k.replace(/_/g,' '))}</span><strong>${esc(String(v??'').trim()||'—')}</strong></div>`).join('');}
+    function renderAllFields(){const q=normKey($('fieldSearch').value);const entries=Object.entries(selected||{});const found=entries.filter(([k,v])=>!q||normKey(k).includes(q)||normKey(v??'').includes(q));$('fieldCount').textContent=`${found.length} de ${entries.length} campos`;$('allData').innerHTML=found.map(([k,v])=>`<div class="extraItem"><span>${esc(k.replace(/_/g,' '))}</span><strong>${esc(['PORCENTAJE_DE_QUITA','BONIFICACION_TOTAL'].includes(normKey(k))?percent(v):String(v??'').trim()||'—')}</strong></div>`).join('');}
 
     function setTab(name){
       for(const b of document.querySelectorAll('[data-tab]')){
@@ -381,8 +381,8 @@ body{font-family:Inter,system-ui,sans-serif}.topbar{background:#10283d;color:whi
       fillPdfInput('pdfDate',readField('FECHA_PROMESA','FECHA_DE_PROMESA','FECHA_COMPROMISO').slice(0,10));
       fillPdfInput('pdfTotal',parseMoneyNumber(readField('SALDO TOTAL VENCIDO','SALDO_TOTAL_VENCIDO','DEUDA_TOTAL','SALDO_TOTAL')));
       fillPdfInput('pdfPay',parseMoneyNumber(readField('SALDO_A_PAGAR','MONTO_PROMESA')));
-      const bonus=parseMoneyNumber(readField('BONIFICACION_TOTAL','DESCUENTO_TOTAL'));
-      fillPdfInput('pdfDiscount',bonus!==''?bonus:($('pdfTotal').value!==''&&$('pdfPay').value!==''?Math.max(0,Number($('pdfTotal').value)-Number($('pdfPay').value)).toFixed(2):''));
+      const bonus=parseMoneyNumber(readField('DESCUENTO_TOTAL'));
+      fillPdfInput('pdfDiscount',bonus!==''?bonus:($('pdfTotal').value!==''&&$('pdfPay').value!==''?(Number($('pdfTotal').value)>=Number($('pdfPay').value)?(Number($('pdfTotal').value)-Number($('pdfPay').value)).toFixed(2):''):''));
       $('pdfConfirm').checked=false;
       $('pdfError').textContent='';
       $('pdfShade').classList.remove('hide');
