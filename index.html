@@ -243,7 +243,7 @@ body{font-family:Inter,system-ui,sans-serif}.topbar{background:#10283d;color:whi
         metric('Semanas de atraso',String(getField('SEMANA_DE_ATRASO')===''?'—':getField('SEMANA_DE_ATRASO')),'⌁',false,'Antigüedad del atraso')
       ].join('');
       const groups={financeDetails:['DEUDA_TOTAL','SALDO_CAPITAL','SALDO','MORATORIOS','SALDO_TOTAL','SALDO ATRASADO','SALDO REQUERIDO'],discountDetails:['PORCENTAJE_DE_QUITA','DESCUENTO_CAPITAL','BONIFICACION_TOTAL','SALDO_A_PAGAR'],identityDetails:['CLIENTE_UNICO','NOMBRE'],addressDetails:['DOMICILIO','REFERENCIAS_DOMICILIO'],portfolioDetails:['GERENCIA','PRODUCTO','FECHA_ASIGNACION','DIAS_ASIGNACION','CLASIFICACION_CTE','DIQUE'],arrearsDetails:['SEMANA_DE_ATRASO','ATRASO_MAXIMO_(SEMANAS)','DIAS_ATRASO'],paymentDetails:['FECHA_ULTIMO_PAGO','IMP_ULTIMO_PAGO','PAGOS A SALDO'],assignDetails:['GERENCIA','PRODUCTO','CLASIFICACION_CTE','DIQUE','DIAS_ATRASO']};
-      const amounts=new Set([...groups.financeDetails,'DESCUENTO_CAPITAL','SALDO_A_PAGAR','IMP_ULTIMO_PAGO'].map(normKey));
+      const amounts=new Set([...groups.financeDetails,'DESCUENTO','SALDO_A_PAGAR','IMP_ULTIMO_PAGO'].map(normKey));
       const format=(k,v)=>['PORCENTAJE_DE_QUITA','BONIFICACION_TOTAL'].includes(normKey(k))?percent(v):amounts.has(normKey(k))?money(v):String(v??'').trim()||'—';
       Object.entries(groups).forEach(([id,fields])=>$(id).innerHTML=fields.map(k=>detail(k.replace(/_/g,' '),format(k,getField(...(k==='NOMBRE'?['NOMBRE','NOMBRE_CTE']:[k]))))).join(''));
       const pay=getField('SALDO_A_PAGAR'),discount=getField('BONIFICACION_TOTAL'),bonusText=percent(discount),b=Number(bonusText.replace('%','').replace(/,/g,''));
